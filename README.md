@@ -5,7 +5,7 @@ A minimal Neovim configuration using the native `vim.pack.add()` plugin system (
 ## Features
 
 - **Colemak Keymap Layout** — Navigation keys remapped for Colemak keyboard users
-- **Native Plugin Management** — Uses Neovim's built-in `vim.pack.add()` with version locking
+- **Native Plugin Management** — Uses Neovim's built-in `vim.pack.add()` with local version locking
 - **Self-Extracting Installer** — Build portable installers via GitHub Actions
 - **LSP Support** — Configured for Lua, C/C++, Python, and Rust
 - **Modern UI** — Gruvbox theme, bufferline, lualine, and which-key
@@ -124,7 +124,7 @@ pre-commit run --all-files
 │   └── utils.lua         # Helper functions
 ├── scripts/
 │   └ pack-nvim.sh        # Installer builder script
-├── nvim-pack-lock.json   # Plugin version locks
+├── nvim-pack-lock.json   # Plugin version locks (generated locally, git-ignored)
 └── .github/workflows/
 │   └── release.yml       # GitHub Actions release workflow
 ```
