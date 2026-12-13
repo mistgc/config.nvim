@@ -9,7 +9,27 @@ vim.lsp.config('lua_ls', {
   },
 })
 
-vim.lsp.enable({ 'lua_ls', 'clangd', 'pyright', 'rust_analyzer' })
+-- TeX/LaTeX: provided by texlab (VimTeX handles compiling/previewing)
+vim.lsp.config('texlab', {
+  settings = {
+    texlab = {
+      auxDirectory = '.',
+      -- Let VimTeX own the build, texlab only completes/checks/jumps.
+      build = {
+        executable = 'latexmk',
+        args = { '-pdf', '-interaction=nonstopmode', '-synctex=1', '%f' },
+        onSave = false,
+        forwardSearchAfter = false,
+      },
+      chktex = { onEdit = false, onOpenAndSave = false },
+      diagnosticsDelay = 300,
+      latexFormatter = 'latexindent',
+      latexindent = { modifyLineBreaks = false },
+    },
+  },
+})
+
+vim.lsp.enable({ 'lua_ls', 'clangd', 'pyright', 'rust_analyzer', 'texlab' })
 
 vim.api.nvim_create_autocmd('LspAttach', {
   group = vim.api.nvim_create_augroup('lsp-attach', { clear = true }),
