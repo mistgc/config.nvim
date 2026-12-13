@@ -13,8 +13,10 @@ No lazy.nvim, no bootstrap step: `init.lua` is the whole entry point.
 - Rust, only for blink.cmp's fuzzy matcher (`cargo build --release` inside the
   plugin directory; it works without it and warns instead)
 - tree-sitter-cli, only to compile missing parsers
-- LaTeX: TeX Live (`latexmk`, `synctex`) and `zathura`
-  (Arch: `texlive` + `zathura` + `zathura-pdf-mupdf`)
+- LaTeX: TeX Live (`latexmk`, `synctex`) and a PDF viewer with SyncTeX:
+  `sioyek` everywhere (recommended), or as fallbacks `zathura`
+  (Arch: `texlive` + `zathura` + `zathura-pdf-mupdf`) and `SumatraPDF` on
+  Windows
 
 ## Layout
 
@@ -38,7 +40,7 @@ lua/
 │   ├── lsp.lua          -- nvim-lspconfig, mason, mason-lspconfig
 │   ├── conform.lua      -- formatting
 │   ├── trouble.lua      -- diagnostics/symbols/quickfix lists
-│   ├── latex.lua        -- vimtex (latexmk + zathura + SyncTeX)
+│   ├── latex.lua        -- vimtex (latexmk + sioyek/zathura + SyncTeX)
 │   └── ssh.lua          -- sshdev.nvim
 └── util/
     ├── init.lua         -- notify/autocmd/map/shell helpers
@@ -159,7 +161,7 @@ Windows use the same letters: `<M-h> <M-n> <M-e> <M-i>` (and `<M-w>`, `<M-x>`).
 | Key | Action |
 | --- | --- |
 | `<leader>ll` | compile (latexmk, continuous: rebuilds on save) |
-| `<leader>lv` | open preview in zathura / jump to cursor (forward search) |
+| `<leader>lv` | open preview / jump to cursor (forward search) |
 | `<leader>lt` | toggle table of contents |
 | `<leader>lj` | set/unset this file as the main document |
 | `<leader>le` / `<leader>lo` / `<leader>lg` | errors (quickfix) / compiler output / status |
@@ -170,41 +172,71 @@ Windows use the same letters: `<M-h> <M-n> <M-e> <M-i>` (and `<M-w>`, `<M-x>`).
 
 #### PDF ↔ source sync (SyncTeX)
 
-Both directions work, through SyncTeX:
+`lua/plugins/latex.lua` picks the first viewer it finds: **sioyek** on every
+platform (recommended), with `zathura` (unix) and `SumatraPDF` (Windows) as
+fallbacks. Both directions work with all three.
 
-- **source → PDF**: `<leader>lv` runs
-  `zathura --synctex-forward <line>:<col>:<file> <pdf>` on the running zathura
-  (starting it if needed) and the viewer jumps to that spot. The viewer is also
-  opened automatically on the first compile.
-- **PDF → source**: `Ctrl + left click` in zathura jumps back to the matching
-  source line/column. VimTeX starts zathura with
-  `-x "nvim --headless -c \"VimtexInverseSearch ...\""`; that throwaway Neovim
-  reads VimTeX's cache of live RPC servers
+- **source → PDF**: `<leader>lv` starts the viewer (or talks to the running
+  instance) with the cursor position: `sioyek --forward-search-file <tex>
+  --forward-search-line <line> <pdf>`, `zathura --synctex-forward
+  <line>:<col>:<file>`, `SumatraPDF -forward-search <tex> <line> <pdf>`. The
+  viewer is also opened automatically on the first compile.
+- **PDF → source**: the viewer runs a throwaway
+  `nvim --headless -c "VimtexInverseSearch <line> '<file>'"`, which reads
+  VimTeX's cache of live RPC servers
   (`~/.cache/vimtex/nvim_servernames.log`, refreshed every time a `.tex` buffer
   is opened), forwards the position to each of them, and the running instance
   moves its cursor. This needs a reachable Neovim server: 0.12 provides one
   automatically (`v:servername`); `lua/plugins/latex.lua` calls `serverstart()`
   as a fallback for older builds.
 
-Prerequisites:
+Prerequisites for every viewer:
 
-- `latexmk` must produce Synctex data (`-synctex=1`, set explicitly in
-  `lua/plugins/latex.lua`) → a `*.synctex.gz` next to the PDF.
+- `latexmk` must emit Synctex data (`-synctex=1`, set in
+  `lua/plugins/latex.lua`) → a `*.synctex.gz` next to the PDF;
+- `nvim` must be on `PATH`, because the viewer spawns it for inverse search.
+
+sioyek (default):
+
+- install: `pacman -S sioyek` (archlinuxcn), `brew install --cask sioyek`,
+  `winget install --id=ahrm.sioyek -e`, or a release archive;
+- nothing to configure inside sioyek: VimTeX passes
+  `--forward-search-file/-line` and `--inverse-search` on every launch;
+- inverse search is `right click` while synctex mode is on — `F4` toggles it;
+  to have it always on, add `startup_commands turn_on_synctex` to
+  `~/.config/sioyek/prefs_user.config` (open it from sioyek's `:` menu with
+  `prefs_user`);
+- every `<leader>lv` reuses the running instance
+  (`should_launch_new_window 0` is the default).
+
+zathura (unix fallback):
+
 - zathura must be linked against libsynctex
   (`ldd $(which zathura) | grep synctex`); on Arch that is
-  `zathura-pdf-mupdf`. VimTeX warns at startup when it is missing.
-- `~/.config/zathura/zathurarc` needs `set synctex true` for the mouse click to
-  be interpreted as a sync request.
+  `zathura-pdf-mupdf`. VimTeX warns when it is missing;
+- `~/.config/zathura/zathurarc` needs `set synctex true`;
+- inverse search is `Ctrl + left click` (VimTeX passes `-x` to zathura).
 
-Both directions are **jumps**: zathura cannot continuously scroll the PDF with
-the cursor while you type. If you want that, the alternatives are a viewer with
-live sync (Skim on macOS, TeXstudio, VS Code + LaTeX Workshop's built-in
-viewer); VimTeX supports `sioyek` (`g:vimtex_view_method = 'sioyek'`) for
-jump-style sync with a different UI.
+SumatraPDF (Windows fallback):
 
-Quick check after installing: `:VimtexInfo` shows the compiler and viewer state,
-`<leader>lv` should jump zathura to the cursor line, and Ctrl+click in zathura
-should move the cursor here.
+- install it for all users and put it on `PATH`
+  (`winget install SumatraPDF.SumatraPDF`);
+- in SumatraPDF, *Settings → Advanced Options*:
+
+  ```
+  EnableTeXEnhancements = true
+  InverseSearchCmdLine = cmd /c start /min "" nvim --headless -c "VimtexInverseSearch %l '%f'"
+  ```
+
+  (the upstream VimTeX recipe);
+- inverse search is a `double click` in the PDF;
+- `xelatex` + SumatraPDF has a known upstream PDF-refresh bug
+  ([vimtex#1410](https://github.com/lervag/vimtex/issues/1410)); PDFLaTeX and
+  LuaLaTeX are unaffected.
+
+Both directions are **jumps** in all three viewers: the PDF does not scroll
+along with the cursor while you type. Live sync needs a different editor/viewer
+pair (Skim on macOS, TeXstudio, VS Code + LaTeX Workshop's viewer).
 
 Put `% !TEX program = xelatex` (or `lualatex`) at the top of a file to pick the
 engine; without it latexmk uses pdfLaTeX.
@@ -232,7 +264,34 @@ sudo ./packed-nvim.run --uninstall  # remove (config and data are kept)
 ```
 
 It installs the Neovim binary to `/opt/nvim`, this config to `~/.config/nvim`
-and pre-compiled plugins/parsers to `~/.local/share/nvim`.
+and pre-compiled plugins/parsers to `~/.local/share/nvim`. Both installer routes
+are Linux only.
+
+### Windows
+
+The Lua config itself is platform independent (native `vim.pack`, `vim.lsp.*`,
+mason, blink.cmp all run on Windows) and `lua/util/init.lua` already picks
+`pwsh`/`powershell` for `'shell'`. What differs:
+
+- **Location**: `%LOCALAPPDATA%\nvim` for the config, `%LOCALAPPDATA%\nvim-data`
+  for plugins/parsers:
+
+  ```powershell
+  git clone git@github.com:mistgc/config.nvim "$env:LOCALAPPDATA\nvim"
+  nvim      # the loader installs plugins on first start
+  ```
+
+- **Tooling**: `rg` (`winget install BurntSushi.ripgrep.MSVC`) for `'grepprg'`
+  and telescope's live grep; a C toolchain + `tree-sitter` CLI only for the
+  parsers Neovim does not ship (cpp, rust, python, toml, json, yaml); Rust only
+  for blink.cmp's fuzzy matcher.
+- **LaTeX**: TeX Live or MiKTeX (both ship `latexmk` and `synctex`) plus
+  `sioyek` (`winget install --id=ahrm.sioyek -e`) — see the SyncTeX section
+  above.
+- **Keymaps**: `<M-h/n/e/i/w/x>` need a terminal that forwards Alt (Windows
+  Terminal sends `Alt+key` to the app by default; if your setup swallows it, use
+  the `<C-w>` variants).
+- `<leader>` is still `\`, so `\ll` compiles.
 
 ## Development
 
