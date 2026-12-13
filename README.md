@@ -7,7 +7,8 @@ A minimal Neovim configuration using the native `vim.pack.add()` plugin system (
 - **Colemak Keymap Layout** — Navigation keys remapped for Colemak keyboard users
 - **Native Plugin Management** — Uses Neovim's built-in `vim.pack.add()` with local version locking
 - **Self-Extracting Installer** — Build portable installers via GitHub Actions
-- **LSP Support** — Configured for Lua, C/C++, Python, and Rust
+- **LSP Support** — Configured for Lua, C/C++, Python, Rust and LaTeX (texlab)
+- **LaTeX** — VimTeX + latexmk + zathura, with SyncTeX forward/inverse search
 - **Modern UI** — Gruvbox theme, bufferline, lualine, and which-key
 
 ## Plugins
@@ -21,6 +22,7 @@ A minimal Neovim configuration using the native `vim.pack.add()` plugin system (
 | gitsigns.nvim | Git integration |
 | trouble.nvim | Diagnostics list |
 | nvim-treesitter | Syntax highlighting |
+| vimtex | LaTeX compiling, previewing, SyncTeX |
 | mason.nvim | LSP server management |
 | which-key.nvim | Keymap discovery |
 
@@ -46,11 +48,31 @@ Navigation keys are remapped:
 | `gh` | LSP hover |
 | `gd` | LSP goto definition |
 
+### LaTeX (`tex`/`plaintex` buffers)
+
+| Keymap | Action |
+|--------|--------|
+| `<leader>ll` | Compile (latexmk, continuous: rebuilds on save) |
+| `<leader>lv` | Open preview in zathura / jump to cursor (forward search) |
+| `<leader>lt` | Toggle table of contents |
+| `<leader>le` | Show compile errors (quickfix) |
+| `<leader>lo` | Show compiler output |
+| `<leader>lg` | Compiler status |
+| `<leader>lk` | Stop the compiler |
+| `<leader>lc` / `<leader>lC` | Clean auxiliary files / clean everything incl. PDF |
+| `<leader>lr` | Reload VimTeX state |
+
+Ctrl + left click in zathura jumps back to the matching source line (inverse
+search). Use `% !TEX program = xelatex` at the top of the file to pick the
+engine per document.
+
 ## Requirements
 
 - Neovim 0.10+ (for `vim.pack.add()` and `vim.lsp.enable()`)
 - Rust (for blink.cmp fuzzy matching compilation)
 - tree-sitter-cli (for parser compilation)
+- LaTeX: TeX Live (`latexmk`, `synctex`) and `zathura` for previews
+  (Arch: `texlive` + `zathura` + `zathura-pdf-mupdf`)
 
 ## Installation
 
