@@ -1,20 +1,89 @@
--- LaTeX: VimTeX (latexmk, continuous) + zathura preview with SyncTeX.
+-- LaTeX: VimTeX (latexmk, continuous) + a SyncTeX-capable PDF viewer.
 -- texlab (LSP) is configured in lua/config/lsp.lua.
 --
--- PDF <-> source sync works in both directions, through SyncTeX:
+-- PDF <-> source sync works in both directions, through SyncTeX, on every
+-- platform. The viewer is picked at startup, best first:
 --
---   source -> PDF   <leader>lv   vimtex runs `zathura --synctex-forward L:C:file`
---                                on the running viewer (or starts it).
---   PDF -> source   ctrl+click   zathura runs the `-x` command vimtex gave it:
---                                `nvim --headless -c VimtexInverseSearch ...`.
---                                That throwaway nvim reads the cache of live
---                                servers (~/.cache/vimtex/nvim_servernames.log,
---                                refreshed by vimtex on every tex buffer) and
---                                forwards the position over RPC to each of them,
---                                so the cursor lands in the right window here.
+--   1. sioyek       Linux, macOS, Windows (recommended)
+--   2. zathura      unix
+--   3. SumatraPDF   Windows
 --
--- Both directions are jumps; zathura has no continuous scroll sync, so the
--- PDF does not follow the cursor while you type (see README).
+--   source -> PDF   <leader>lv   the viewer is started with the cursor position
+--                                (sioyek: --forward-search-file/-line).
+--   PDF -> source   click        the viewer runs a throwaway
+--                                `nvim --headless -c VimtexInverseSearch L file`,
+--                                which forwards the position over RPC to this
+--                                instance (cache of live servers:
+--                                ~/.cache/vimtex/nvim_servernames.log, refreshed
+--                                by VimTeX on every tex buffer).
+--
+-- Both directions are jumps; no viewer scrolls the PDF live while you type.
+
+local is_windows = vim.fn.has('win32') == 1
+
+---@param names string[]
+---@return string|nil
+local function first_executable(names)
+  for _, name in ipairs(names) do
+    if vim.fn.executable(name) == 1 then
+      return name
+    end
+  end
+end
+
+---SumatraPDF executable for VimTeX's general viewer (Windows fallback).
+---
+---Looked up on PATH first (the upstream recipe: install for all users), then in
+---the usual per-user/machine install directories. The command is built as a
+---shell string, so a path containing spaces is returned in its 8.3 short form.
+---@return string|nil
+local function find_sumatrapdf()
+  local on_path = first_executable({ 'SumatraPDF.exe', 'SumatraPDF' })
+  if on_path then
+    return on_path
+  end
+
+  local dirs = { vim.env.LOCALAPPDATA, vim.env.ProgramFiles, vim.env['ProgramFiles(x86)'] }
+  for _, dir in ipairs(dirs) do
+    if dir and dir ~= '' then
+      local exe = dir .. '\\SumatraPDF\\SumatraPDF.exe'
+      if vim.fn.executable(exe) == 1 then
+        -- VimTeX builds the viewer as a shell string and splits it on
+        -- whitespace, so a path with spaces only works as its 8.3 short name.
+        local short = vim.fn.fnamemodify(exe, ':8')
+        if not short:find(' ', 1, true) then
+          return short
+        end
+      end
+    end
+  end
+end
+
+---Viewer to use: sioyek everywhere, then the platform default.
+---@return { method: string, exe: string|nil, options: string|nil }|nil
+local function pick_viewer()
+  local sioyek = first_executable(is_windows and { 'sioyek.exe', 'sioyek' } or { 'sioyek' })
+  if sioyek then
+    return { method = 'sioyek', exe = sioyek }
+  end
+
+  if is_windows then
+    local sumatra = find_sumatrapdf()
+    if sumatra then
+      return {
+        method = 'general',
+        exe = sumatra,
+        options = '-reuse-instance -forward-search @tex @line @pdf',
+      }
+    end
+    return nil
+  end
+
+  if vim.fn.executable('zathura') == 1 then
+    return { method = 'zathura' }
+  end
+end
+
 return {
   {
     src = 'https://github.com/lervag/vimtex',
@@ -25,8 +94,8 @@ return {
       vim.g.tex_flavor = 'latex'
 
       -- Inverse search is only possible if this instance is reachable over
-      -- RPC: zathura's ctrl+click spawns a throwaway `nvim --headless` that
-      -- just forwards the position. Neovim 0.12 starts a server by itself
+      -- RPC: the viewer's click spawns a throwaway `nvim --headless` that just
+      -- forwards the position. Neovim 0.12 starts a server by itself
       -- (v:servername is set), older builds need an explicit push.
       if vim.v.servername == '' then
         pcall(vim.fn.serverstart)
@@ -47,12 +116,33 @@ return {
         },
       }
 
-      -- Viewer: zathura, with SyncTeX enabled. VimTeX starts it with
-      -- --synctex-forward (forward search) and -x (inverse search).
-      -- libsynctex must be linked into zathura; vimtex warns otherwise
-      -- (Arch: zathura + zathura-pdf-mupdf).
-      vim.g.vimtex_view_method = 'zathura'
-      vim.g.vimtex_view_zathura_use_synctex = 1
+      -- Viewer. sioyek is the default on every platform: VimTeX starts it with
+      -- --forward-search-file/-line and --inverse-search, so both directions
+      -- work without touching sioyek's own config. In sioyek, F4 toggles
+      -- synctex mode and right click is the inverse search; add
+      -- `startup_commands turn_on_synctex` to prefs_user.config to have it on
+      -- by default. `should_launch_new_window 0` (default) makes every
+      -- <leader>lv reuse the running instance.
+      --
+      -- Fallbacks when sioyek is missing: zathura (unix), SumatraPDF (Windows).
+      local viewer = pick_viewer()
+      if viewer and viewer.method == 'sioyek' then
+        vim.g.vimtex_view_method = 'sioyek'
+        vim.g.vimtex_view_sioyek_exe = viewer.exe
+      elseif viewer and viewer.method == 'general' then
+        vim.g.vimtex_view_method = 'general'
+        vim.g.vimtex_view_general_viewer = viewer.exe
+        vim.g.vimtex_view_general_options = viewer.options
+      elseif viewer then
+        vim.g.vimtex_view_method = 'zathura'
+        vim.g.vimtex_view_zathura_use_synctex = 1
+      else
+        require('util').warn(
+          'no PDF viewer found: install sioyek (recommended, all platforms), '
+            .. 'or zathura (unix) / SumatraPDF (Windows)',
+          'LaTeX viewer'
+        )
+      end
       vim.g.vimtex_view_automatic = 1
       vim.g.vimtex_view_forward_search_on_start = 1
 
@@ -84,7 +174,7 @@ return {
           end
 
           tex('<leader>ll', '<plug>(vimtex-compile)', 'compile (latexmk, continuous)')
-          tex('<leader>lv', '<plug>(vimtex-view)', 'preview / forward search to cursor (zathura)')
+          tex('<leader>lv', '<plug>(vimtex-view)', 'preview / forward search to cursor')
           tex('<leader>lt', '<plug>(vimtex-toc-toggle)', 'toggle table of contents')
           tex('<leader>lj', '<plug>(vimtex-toggle-main)', 'set/unset this file as main document')
           tex('<leader>le', '<plug>(vimtex-errors)', 'show errors (quickfix)')
