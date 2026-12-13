@@ -161,13 +161,53 @@ Windows use the same letters: `<M-h> <M-n> <M-e> <M-i>` (and `<M-w>`, `<M-x>`).
 | `<leader>ll` | compile (latexmk, continuous: rebuilds on save) |
 | `<leader>lv` | open preview in zathura / jump to cursor (forward search) |
 | `<leader>lt` | toggle table of contents |
+| `<leader>lj` | set/unset this file as the main document |
 | `<leader>le` / `<leader>lo` / `<leader>lg` | errors (quickfix) / compiler output / status |
+| `<leader>li` | project info: compiler, viewer, sync state |
 | `<leader>lk` | stop the compiler |
 | `<leader>lc` / `<leader>lC` | clean auxiliary files / clean everything incl. PDF |
 | `<leader>lm` / `<leader>lr` | list TeX input maps / reload VimTeX state |
 
-Ctrl + left click in zathura jumps back to the matching source line (inverse
-search). Put `% !TEX program = xelatex` at the top of a file to pick the engine.
+#### PDF ↔ source sync (SyncTeX)
+
+Both directions work, through SyncTeX:
+
+- **source → PDF**: `<leader>lv` runs
+  `zathura --synctex-forward <line>:<col>:<file> <pdf>` on the running zathura
+  (starting it if needed) and the viewer jumps to that spot. The viewer is also
+  opened automatically on the first compile.
+- **PDF → source**: `Ctrl + left click` in zathura jumps back to the matching
+  source line/column. VimTeX starts zathura with
+  `-x "nvim --headless -c \"VimtexInverseSearch ...\""`; that throwaway Neovim
+  reads VimTeX's cache of live RPC servers
+  (`~/.cache/vimtex/nvim_servernames.log`, refreshed every time a `.tex` buffer
+  is opened), forwards the position to each of them, and the running instance
+  moves its cursor. This needs a reachable Neovim server: 0.12 provides one
+  automatically (`v:servername`); `lua/plugins/latex.lua` calls `serverstart()`
+  as a fallback for older builds.
+
+Prerequisites:
+
+- `latexmk` must produce Synctex data (`-synctex=1`, set explicitly in
+  `lua/plugins/latex.lua`) → a `*.synctex.gz` next to the PDF.
+- zathura must be linked against libsynctex
+  (`ldd $(which zathura) | grep synctex`); on Arch that is
+  `zathura-pdf-mupdf`. VimTeX warns at startup when it is missing.
+- `~/.config/zathura/zathurarc` needs `set synctex true` for the mouse click to
+  be interpreted as a sync request.
+
+Both directions are **jumps**: zathura cannot continuously scroll the PDF with
+the cursor while you type. If you want that, the alternatives are a viewer with
+live sync (Skim on macOS, TeXstudio, VS Code + LaTeX Workshop's built-in
+viewer); VimTeX supports `sioyek` (`g:vimtex_view_method = 'sioyek'`) for
+jump-style sync with a different UI.
+
+Quick check after installing: `:VimtexInfo` shows the compiler and viewer state,
+`<leader>lv` should jump zathura to the cursor line, and Ctrl+click in zathura
+should move the cursor here.
+
+Put `% !TEX program = xelatex` (or `lualatex`) at the top of a file to pick the
+engine; without it latexmk uses pdfLaTeX.
 
 ## Installation
 
