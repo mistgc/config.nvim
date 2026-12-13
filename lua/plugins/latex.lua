@@ -120,8 +120,9 @@ return {
       -- --forward-search-file/-line and --inverse-search, so both directions
       -- work without touching sioyek's own config. In sioyek, F4 toggles
       -- synctex mode and right click is the inverse search; add
-      -- `startup_commands turn_on_synctex` to prefs_user.config to have it on
-      -- by default. `should_launch_new_window 0` (default) makes every
+      -- `startup_commands toggle_synctex` to prefs_user.config to have it on
+      -- from the start (sioyek 2.0 has no `turn_on_synctex`).
+      -- `should_launch_new_window 0` (default) makes every
       -- <leader>lv reuse the running instance.
       --
       -- Fallbacks when sioyek is missing: zathura (unix), SumatraPDF (Windows).

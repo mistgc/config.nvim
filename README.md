@@ -203,9 +203,10 @@ sioyek (default):
 - nothing to configure inside sioyek: VimTeX passes
   `--forward-search-file/-line` and `--inverse-search` on every launch;
 - inverse search is `right click` while synctex mode is on — `F4` toggles it;
-  to have it always on, add `startup_commands turn_on_synctex` to
+  to have it always on, add `startup_commands toggle_synctex` to
   `~/.config/sioyek/prefs_user.config` (open it from sioyek's `:` menu with
-  `prefs_user`);
+  `prefs_user`). sioyek 2.0 has no `turn_on_synctex` command, so the toggle is
+  what you want; newer builds also accept `turn_on_synctex` there;
 - every `<leader>lv` reuses the running instance
   (`should_launch_new_window 0` is the default).
 
